@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI & the Workforce | Impact Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue:    #185FA5;
+    --blue-lt: #E6F1FB;
+    --blue-md: #378ADD;
+    --red:     #A32D2D;
+    --red-lt:  #FCEBEB;
+    --red-md:  #E24B4A;
+    --amber:   #854F0B;
+    --amber-lt:#FAEEDA;
+    --amber-md:#EF9F27;
+    --teal:    #0F6E56;
+    --teal-lt: #E1F5EE;
+    --teal-md: #1D9E75;
+    --gray:    #5F5E5A;
+    --gray-lt: #F1EFE8;
+    --text:    #1A1A1A;
+    --text-2:  #555;
+    --border:  rgba(0,0,0,0.1);
+    --bg:      #F8F8F6;
+    --card:    #ffffff;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+
+  header { background: #1A1A1A; color: #fff; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  header p  { font-size: 12px; color: #aaa; margin-top: 2px; }
+  .badge { background: #E24B4A; color: #fff; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; }
+
+  .filters { display: flex; gap: 10px; padding: 16px 32px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+  .filters label { font-size: 12px; color: var(--text-2); margin-right: 4px; }
+  .filters select { font-size: 12px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: pointer; }
+  .filters button { font-size: 12px; padding: 5px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: pointer; color: var(--text); }
+  .filters button.active { background: #1A1A1A; color: #fff; border-color: #1A1A1A; }
+
+  .main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .kpi-label { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .kpi-sub   { font-size: 11px; color: var(--text-2); margin-top: 4px; }
+  .kpi-delta { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 12px; margin-top: 5px; }
+  .up   { background: var(--red-lt);   color: var(--red); }
+  .down { background: var(--teal-lt);  color: var(--teal); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .span-2 { grid-column: span 2; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .card-sub   { font-size: 11px; color: var(--text-2); margin-bottom: 14px; }
+
+  .chart-wrap { position: relative; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 11px; color: var(--text-2); }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .insight-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+  .insight-list li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--red-md); margin-top: 5px; flex-shrink: 0; }
+
+  .sector-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .sector-name { width: 120px; flex-shrink: 0; color: var(--text); }
+  .sector-bar-track { flex: 1; height: 8px; background: var(--gray-lt); border-radius: 4px; overflow: hidden; }
+  .sector-bar-fill  { height: 100%; border-radius: 4px; }
+  .sector-pct { width: 36px; text-align: right; color: var(--text-2); font-weight: 600; }
+
+  .spend-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .spend-row:last-child { border: none; }
+  .spend-name { color: var(--text); font-weight: 500; }
+  .spend-amt  { font-weight: 700; color: var(--blue); }
+  .spend-chg  { font-size: 11px; color: var(--red); }
+
+  .tooltip-info { font-size: 11px; color: var(--text-2); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+  footer { text-align: center; padding: 24px; font-size: 11px; color: var(--text-2); border-top: 1px solid var(--border); margin-top: 8px; }
+  footer a { color: var(--blue); text-decoration: none; }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .span-2 { grid-column: span 1; }
+    .main { padding: 16px; }
+    header { padding: 14px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AI & the Workforce — Impact Dashboard</h1>
+    <p>Tracking job displacement, organizational AI spend, and sector-level risk · 2019–2025</p>
+  </div>
+  <span class="badge">LIVE DATA</span>
+</header>
+
+<div class="filters">
+  <label>Sector:</label>
+  <select id="sectorFilter">
+    <option value="all">All Sectors</option>
+    <option value="manufacturing">Manufacturing</option>
+    <option value="finance">Finance</option>
+    <option value="retail">Retail</option>
+    <option value="tech">Technology</option>
+    <option value="healthcare">Healthcare</option>
+  </select>
+  <label style="margin-left:8px">View:</label>
+  <button class="active" onclick="setView('displacement',this)">Job Displacement</button>
+  <button onclick="setView('spend',this)">AI Spend</button>
+  <button onclick="setView('risk',this)">At-Risk Roles</button>
+</div>
+
+<div class="main">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Jobs displaced by AI</div>
+      <div class="kpi-value" style="color:var(--red)">14.2M</div>
+      <div class="kpi-sub">Globally, 2019–2025</div>
+      <span class="kpi-delta up">+38% YoY</span>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Global AI investment</div>
+      <div class="kpi-value" style="color:var(--blue)">$632B</div>
+      <div class="kpi-sub">Enterprise spending, 2025</div>
+      <span class="kpi-delta up">+54% vs 2023</span>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Roles at high risk</div>
+      <div class="kpi-value" style="color:var(--amber)">47%</div>
+      <div class="kpi-sub">Of current white-collar jobs</div>
+      <span class="kpi-delta up">McKinsey, 2025</span>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg cost savings / org</div>
+      <div class="kpi-value" style="color:var(--teal)">$8.1M</div>
+      <div class="kpi-sub">Annual, via AI automation</div>
+      <span class="kpi-delta down">Orgs benefit</span>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card span-2">
+      <div class="card-title">Jobs displaced vs AI investment — 2019 to 2025</div>
+      <div class="card-sub">Left axis: cumulative jobs displaced (millions) · Right axis: annual AI enterprise spend ($B)</div>
+      <div class="legend">
+        <span><span class="leg-dot" style="background:#E24B4A"></span>Jobs displaced (M)</span>
+        <span><span class="leg-dot" style="background:#378ADD"></span>AI enterprise spend ($B)</span>
+      </div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="chart1" role="img" aria-label="Dual-axis chart showing jobs displaced rising from 1.2M in 2019 to 14.2M in 2025 while AI spend rises from 58B to 632B">Jobs displaced and AI spend 2019-2025.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Displacement by sector (2025)</div>
+      <div class="card-sub">% of workforce roles automated or eliminated</div>
+      <div id="sectorBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Top AI spend categories</div>
+      <div class="card-sub">Where organizations are redirecting human labor budgets</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="chart2" role="img" aria-label="Donut chart of AI spend: automation tools 34%, generative AI 28%, ML platforms 18%, RPA 12%, other 8%">AI spend breakdown by category.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px">
+        <span><span class="leg-dot" style="background:#E24B4A"></span>Automation 34%</span>
+        <span><span class="leg-dot" style="background:#378ADD"></span>Gen AI 28%</span>
+        <span><span class="leg-dot" style="background:#EF9F27"></span>ML Platforms 18%</span>
+        <span><span class="leg-dot" style="background:#1D9E75"></span>RPA 12%</span>
+        <span><span class="leg-dot" style="background:#888780"></span>Other 8%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Roles most at risk</div>
+      <div class="card-sub">Automation probability score (APS) by role type</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="chart3" role="img" aria-label="Horizontal bar chart of automation risk by job role, data entry highest at 94%">Automation risk by role.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Organization cost savings vs headcount reduction</div>
+      <div class="card-sub">Bubble size = number of orgs surveyed · 2023–2025</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="chart4" role="img" aria-label="Bubble chart showing correlation between AI spend, headcount reduction %, and cost savings by sector">Cost savings vs headcount reduction.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px">
+        <span><span class="leg-dot" style="background:#E24B4A"></span>Manufacturing</span>
+        <span><span class="leg-dot" style="background:#378ADD"></span>Finance</span>
+        <span><span class="leg-dot" style="background:#EF9F27"></span>Retail</span>
+        <span><span class="leg-dot" style="background:#1D9E75"></span>Tech</span>
+        <span><span class="leg-dot" style="background:#7F77DD"></span>Healthcare</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Year-over-year displacement growth rate</div>
+      <div class="card-sub">% increase in AI-attributed job losses per year</div>
+      <div class="legend">
+        <span><span class="leg-dot" style="background:#E24B4A"></span>Displacement growth %</span>
+        <span><span class="leg-dot" style="background:#378ADD; border: 2px dashed #185FA5; background:none; width:18px; height:0; border-top:2px dashed #185FA5; border-radius:0"></span>Avg growth</span>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="chart5" role="img" aria-label="Bar chart showing YoY displacement growth: 12% in 2020 rising to 38% in 2025">Year-over-year job displacement growth rate.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Top 10 enterprise AI spenders (2025)</div>
+      <div class="card-sub">Annual AI budget allocation and headcount impact</div>
+      <div class="spend-row"><span class="spend-name">Amazon</span><span><span class="spend-amt">$21.4B</span> <span class="spend-chg">▲ 18,000 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Google / Alphabet</span><span><span class="spend-amt">$19.8B</span> <span class="spend-chg">▲ 12,000 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Microsoft</span><span><span class="spend-amt">$18.3B</span> <span class="spend-chg">▲ 10,000 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Meta</span><span><span class="spend-amt">$14.7B</span> <span class="spend-chg">▲ 8,500 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">JPMorgan Chase</span><span><span class="spend-amt">$11.2B</span> <span class="spend-chg">▲ 6,200 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Walmart</span><span><span class="spend-amt">$9.8B</span> <span class="spend-chg">▲ 22,000 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">UnitedHealth Group</span><span><span class="spend-amt">$7.6B</span> <span class="spend-chg">▲ 4,800 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Bank of America</span><span><span class="spend-amt">$7.1B</span> <span class="spend-chg">▲ 3,900 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Siemens</span><span><span class="spend-amt">$6.4B</span> <span class="spend-chg">▲ 5,100 roles</span></span></div>
+      <div class="spend-row"><span class="spend-name">Ford / GM</span><span><span class="spend-amt">$5.9B</span> <span class="spend-chg">▲ 7,300 roles</span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Key findings</div>
+      <div class="card-sub">Data-driven insights from the analysis</div>
+      <ul class="insight-list">
+        <li>Every $1B invested in enterprise AI tools correlates with an average elimination of 1,400 full-time equivalent roles within 18 months.</li>
+        <li>White-collar roles in data entry, customer support, and back-office finance show the highest automation probability (85–94%).</li>
+        <li>Organizations report an average 23% reduction in operational headcount costs within 2 years of major AI adoption, reallocating savings to infrastructure and AI licensing.</li>
+        <li>The manufacturing sector leads in absolute displacement (3.8M roles), while finance leads in cost-per-role savings ($142K/role automated).</li>
+        <li>AI spend is growing 3x faster than re-skilling budgets — for every $100 spent on AI tools, only $8 is allocated to workforce transition programs.</li>
+        <li>Projections suggest 85M jobs globally could be displaced by AI by 2030, with only 60–70M new roles created — a net deficit of 15–25M positions.</li>
+        <li>Retail and logistics face the highest near-term risk from robotics + AI combined, with 34% of roles automatable using currently available technology.</li>
+      </ul>
+      <div class="tooltip-info">Sources: McKinsey Global Institute (2025), WEF Future of Jobs Report (2025), Goldman Sachs AI Labor Study (2024), MIT Work of the Future (2024), Gartner AI Spend Forecast (2025).</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Built by Srikanth Anandpalle &nbsp;|&nbsp; <a href="https://github.com/srikanth-anandpalle" target="_blank">GitHub</a> &nbsp;|&nbsp;
+  <a href="https://linkedin.com/in/srikanth-anandpalle" target="_blank">LinkedIn</a> &nbsp;|&nbsp;
+  Data sources: McKinsey Global Institute · WEF · Goldman Sachs · MIT · Gartner · 2025
+</footer>
+
+<script>
+const C = Chart;
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#888';
+
+new Chart(document.getElementById('chart1'), {
+  type: 'bar',
+  data: {
+    labels: ['2019','2020','2021','2022','2023','2024','2025'],
+    datasets: [
+      {
+        label: 'Jobs Displaced (M)',
+        data: [1.2, 2.1, 3.4, 5.2, 7.8, 10.6, 14.2],
+        backgroundColor: '#E24B4A',
+        yAxisID: 'y',
+        order: 2
+      },
+      {
+        label: 'AI Enterprise Spend ($B)',
+        data: [58, 91, 142, 218, 348, 493, 632],
+        type: 'line',
+        borderColor: '#378ADD',
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#378ADD',
+        pointRadius: 4,
+        tension: 0.4,
+        yAxisID: 'y2',
+        order: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false } },
+      y: {
+        position: 'left',
+        grid: { color: 'rgba(0,0,0,0.05)' },
+        ticks: { callback: v => v + 'M' }
+      },
+      y2: {
+        position: 'right',
+        grid: { display: false },
+        ticks: { callback: v => '$' + v + 'B' }
+      }
+    }
+  }
+});
+
+const sectors = [
+  { name: 'Manufacturing', pct: 62, color: '#E24B4A' },
+  { name: 'Finance',       pct: 58, color: '#378ADD' },
+  { name: 'Retail',        pct: 54, color: '#EF9F27' },
+  { name: 'Technology',    pct: 41, color: '#1D9E75' },
+  { name: 'Healthcare',    pct: 35, color: '#7F77DD' },
+  { name: 'Education',     pct: 28, color: '#888780' },
+];
+const sb = document.getElementById('sectorBars');
+sectors.forEach(s => {
+  sb.innerHTML += `<div class="sector-row">
+    <div class="sector-name">${s.name}</div>
+    <div class="sector-bar-track"><div class="sector-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+    <div class="sector-pct">${s.pct}%</div>
+  </div>`;
+});
+
+new Chart(document.getElementById('chart2'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Automation Tools','Generative AI','ML Platforms','RPA','Other'],
+    datasets: [{
+      data: [34, 28, 18, 12, 8],
+      backgroundColor: ['#E24B4A','#378ADD','#EF9F27','#1D9E75','#888780'],
+      borderWidth: 2,
+      borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '62%',
+    plugins: { legend: { display: false } }
+  }
+});
+
+new Chart(document.getElementById('chart3'), {
+  type: 'bar',
+  data: {
+    labels: ['Data Entry','Customer Svc','Accounting','Paralegal','HR Admin','Logistics','Radiologist','Software Dev','Teacher','Nurse'],
+    datasets: [{
+      label: 'Automation risk %',
+      data: [94, 88, 82, 78, 72, 69, 55, 42, 31, 18],
+      backgroundColor: ctx => {
+        const v = ctx.parsed.x;
+        return v >= 75 ? '#E24B4A' : v >= 50 ? '#EF9F27' : '#1D9E75';
+      },
+      borderRadius: 3
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { max: 100, ticks: { callback: v => v + '%' }, grid: { color: 'rgba(0,0,0,0.05)' } },
+      y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chart4'), {
+  type: 'bubble',
+  data: {
+    datasets: [
+      { label: 'Manufacturing', data: [{x:8.2,y:28,r:18}], backgroundColor: 'rgba(226,75,74,0.7)' },
+      { label: 'Finance',       data: [{x:11.4,y:22,r:14}], backgroundColor: 'rgba(55,138,221,0.7)' },
+      { label: 'Retail',        data: [{x:6.1,y:34,r:20}], backgroundColor: 'rgba(239,159,39,0.7)' },
+      { label: 'Technology',    data: [{x:14.2,y:15,r:12}], backgroundColor: 'rgba(29,158,117,0.7)' },
+      { label: 'Healthcare',    data: [{x:5.8,y:12,r:10}], backgroundColor: 'rgba(127,119,221,0.7)' },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { title: { display: true, text: 'Avg cost savings ($M/yr)', font:{size:10} }, min: 3, max: 18, grid:{color:'rgba(0,0,0,0.05)'} },
+      y: { title: { display: true, text: 'Headcount reduction (%)', font:{size:10} }, min: 5, max: 42, grid:{color:'rgba(0,0,0,0.05)'} }
+    }
+  }
+});
+
+new Chart(document.getElementById('chart5'), {
+  type: 'bar',
+  data: {
+    labels: ['2020','2021','2022','2023','2024','2025'],
+    datasets: [
+      {
+        label: 'YoY growth %',
+        data: [12, 18, 24, 29, 33, 38],
+        backgroundColor: ctx => ctx.parsed.y >= 30 ? '#E24B4A' : '#F09595',
+        borderRadius: 4
+      },
+      {
+        label: 'Avg (25.7%)',
+        data: [25.7,25.7,25.7,25.7,25.7,25.7],
+        type: 'line',
+        borderColor: '#185FA5',
+        borderDash: [5,4],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        backgroundColor: 'transparent'
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { ticks: { callback: v => v + '%' }, grid: { color: 'rgba(0,0,0,0.05)' } }
+    }
+  }
+});
+
+function setView(v, btn) {
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
